@@ -12,7 +12,8 @@ MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-2.5-flash", "gemin
 FALLBACK = {"line1": "जब तक सपने पूरे न हों...", "line2": "तब तक रुकना मना है", "tag": "Never Give Up", "photo_query": "sunrise mountain silhouette"}
 
 def http(url, data=None, headers=None, timeout=60):
-    req = urllib.request.Request(url, data=data, headers=headers or {})
+    h = {"User-Agent": "Mozilla/5.0 (video-agent)"}; h.update(headers or {})
+    req = urllib.request.Request(url, data=data, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -51,7 +52,7 @@ def pexels_photo(query):
                 open("credit.txt", "w").write(f"Photo by {p.get('photographer')} on Pexels: {p.get('url')}\n")
                 print("pexels ok:", q, "-", p.get("photographer")); return "photo.jpg"
         except Exception as e:
-            print(f"pexels '{q}' failed: {e}", file=sys.stderr)
+            print(f"!!! pexels '{q}' failed: {e}", file=sys.stderr)
     return None
 
 def main():
@@ -63,6 +64,8 @@ def main():
     else:
         d.update({"line1": LINE1, "line2": LINE2})
     if TAG: d["tag"] = TAG
+    if not PKEY: print('!!! PEXELS_API_KEY is EMPTY: add secret named exactly PEXELS_API_KEY', file=sys.stderr)
+    if not GKEY: print('!!! GEMINI_API_KEY is EMPTY: add secret named exactly GEMINI_API_KEY', file=sys.stderr)
     photo = pexels_photo(d["photo_query"]) if PKEY else None
     print("quote:", d["line1"], "/", d["line2"], "| tag:", d["tag"], "| photo:", photo or "built-in scene")
     open("quote.json", "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1))
