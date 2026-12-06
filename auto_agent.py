@@ -9,7 +9,18 @@ LINE1, LINE2, TAG = os.environ.get("LINE1", ""), os.environ.get("LINE2", ""), os
 MUSIC = os.environ.get("MUSIC", "")
 GKEY, PKEY = os.environ.get("GEMINI_API_KEY", ""), os.environ.get("PEXELS_API_KEY", "")
 MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"] if m]
-FALLBACK = {"line1": "जब तक सपने पूरे न हों...", "line2": "तब तक रुकना मना है", "tag": "Never Give Up", "photo_query": "sunrise mountain silhouette"}
+FALLBACKS = [
+ ("जब तक सपने पूरे न हों...", "तब तक रुकना मना है", "Never Give Up", "sunrise mountain silhouette"),
+ ("आज की मेहनत चुभेगी ज़रूर...", "पर कल की पहचान बनाएगी", "Hard Work", "man running sunrise"),
+ ("सपने वो नहीं जो नींद में आएँ...", "सपने वो हैं जो सोने न दें", "Dream Big", "student studying desk night"),
+ ("मंज़िल उन्हीं को मिलती है...", "जिनके सपनों में जान होती है", "Success", "climber mountain summit"),
+ ("वक़्त बदलेगा ज़रूर...", "बस तू रुकना मत", "Keep Going", "road sunrise alone"),
+ ("अभी नहीं तो कभी नहीं...", "उठ, चल, कर दिखा", "Rise Up", "gym workout silhouette"),
+ ("हार उन्हीं की होती है...", "जो कोशिश करना छोड़ देते हैं", "Try Again", "runner morning city"),
+ ("अकेले चलना सीख ले...", "भीड़ मंज़िल पर नहीं मिलती", "Stay Strong", "man standing mountain top"),
+]
+_f = random.choice(FALLBACKS)
+FALLBACK = {"line1": _f[0], "line2": _f[1], "tag": _f[2], "photo_query": _f[3]}
 
 def http(url, data=None, headers=None, timeout=60):
     h = {"User-Agent": "Mozilla/5.0 (video-agent)"}; h.update(headers or {})
@@ -17,15 +28,24 @@ def http(url, data=None, headers=None, timeout=60):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
+def discover_models():
+    try:
+        out = json.loads(http("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", headers={"x-goog-api-key": GKEY}))
+        names = [m["name"].split("/")[-1] for m in out.get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
+        flash = [n for n in names if "flash" in n and "image" not in n and "tts" not in n and "live" not in n]
+        print("gemini models available:", flash[:8]); return flash
+    except Exception as e:
+        print(f"!!! gemini model list failed: {e}", file=sys.stderr); return []
+
 def ask_gemini():
     prompt = (
-        f"Write ONE original motivational Hindi (Devanagari) two-line quote about: {THEME}. "
+        f"Write ONE original motivational Hindi (Devanagari) two-line quote about: {THEME}. Be fresh and different; variation seed {random.randint(1, 99999)}, angle: {random.choice(['discipline', 'patience', 'courage', 'self-belief', 'late-night effort', 'second chances', 'small steps'])}. "
         "Each line max 32 characters. Also give a 2-3 word English tag and an English Pexels photo search query "
         "(portrait, real photo, no text, e.g. 'man running sunrise', 'student studying desk night'). "
         'Reply ONLY JSON: {"line1":"","line2":"","tag":"","photo_query":""}')
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": {"responseMimeType": "application/json", "temperature": 1.0}}).encode()
-    for m in MODELS:
+    for m in MODELS + discover_models():
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
             out = json.loads(http(url, body, {"Content-Type": "application/json", "x-goog-api-key": GKEY}))
@@ -35,7 +55,7 @@ def ask_gemini():
             if all(d.get(k) for k in ("line1", "line2", "photo_query")):
                 d.setdefault("tag", "Never Give Up"); print("gemini ok:", m); return d
         except Exception as e:
-            print(f"gemini {m} failed: {e}", file=sys.stderr)
+            print(f"!!! gemini {m} failed: {e}", file=sys.stderr)
     return None
 
 def pexels_photo(query):
