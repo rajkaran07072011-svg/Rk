@@ -74,7 +74,13 @@ def rays_layer(cx, cy):
     m = np.clip(m*0.35+0.15, 0, 1)*np.exp(-r/(BW*0.34))
     return m.astype(np.float32)
 
+def fetch(path):
+    if path and path.startswith('http'):
+        import urllib.request; dst = '_bg_download.jpg'; urllib.request.urlretrieve(path, dst); return dst
+    return path
+
 def make_bg(path, bw):
+    path = fetch(path)
     if path == 'mountain': return mountain_bg()
     if path:
         im = cv2.imread(path)
@@ -166,34 +172,66 @@ def main():
         cv2.line(tag, (x0+10, ty+ch+8), (x0+cw-10, ty+ch+4), (*acc, 1), 3, cv2.LINE_AA)
     T = a.duration; N = int(T*FPS); R = 2.6
     mtn = (a.bg == 'mountain')
-    if mtn:
-        rays = rays_layer(0, 0); rg = np.random.default_rng(11)
+    if mtn: rays = rays_layer(0, 0)
+    if True:
+        rg = np.random.default_rng(11)
         embers = [(rg.uniform(0, W), rg.uniform(0, H+40), rg.uniform(25, 90), int(rg.integers(1, 4)), rg.uniform(0, 6.28)) for _ in range(70)]
+    def sample(lay, n):
+        ys_, xs_ = np.where(lay[..., 3] > 0.5)
+        if len(xs_) == 0: return []
+        r_ = np.random.default_rng(5); idx = r_.choice(len(xs_), min(n, len(xs_)), replace=False)
+        return [(int(xs_[i]), int(ys_[i]), r_.uniform(-1, 1), r_.uniform(-1, 1)) for i in idx]
+    pts1, pts2, ptsg = sample(t1, 650), sample(t2, 650), sample(tag, 380)
+    A_all = np.clip(np.maximum(np.maximum(t1[..., 3], t2[..., 3]), tag[..., 3]), 0, 1)
+    glowT = cv2.GaussianBlur(tag, (0, 0), 12)
+    YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_g = np.random.default_rng(1)
     def frame(t):
         p = ease(t/R); z = 1.0 + 0.035*(t/T)
-        M = np.float32([[z, 0, (W-W*z)/2], [0, z, (H-H*z)/2]])
+        M = np.float32([[z, 0, (W-W*z)/2 + 26*(t/T-0.5)], [0, z, (H-H*z)/2]])
         off_y, off_x = (bg.shape[0]-H)//2, (bg.shape[1]-W)//2
         f = cv2.warpAffine(bg[off_y:off_y+H, off_x:off_x+W], M, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)
         br = (1-p)*28
         if br > 0.5: f = cv2.GaussianBlur(f, (0, 0), br)
         f *= 0.82 + 0.18*p
-        # text: blurred+glowy -> sharp
-        tb = 16*(1-p)
-        for lay, st, dur in ((t1, 0.0, 2.2), (t2, 0.25, 2.2)):
+        # text: bokeh rings converge into sharp text (like the reference style)
+        for lay, st, dur, pts, rcol in ((t1, 0.0, 2.3, pts1, (255, 255, 255)), (t2, 0.25, 2.3, pts2, tuple(int(c*255) for c in acc))):
             q = ease((t-st)/dur)
             if q <= 0: continue
-            b = 14*(1-q)
-            L = cv2.GaussianBlur(lay, (0, 0), b) if b > 0.4 else lay
-            glow = cv2.GaussianBlur(lay, (0, 0), 10)
-            f = over(f, glow, 0.5*(1-q)*q*4*0.5 + 0.0)
-            f = over(f, L, min(1, q*1.3))
+            if q < 1:
+                ring = np.zeros((H, W, 3), np.float32); rad = 1 + 13*(1-q)**1.4
+                for (px_, py_, jx, jy) in pts:
+                    c = (int(px_+jx*(1-q)*18), int(py_+jy*(1-q)*18))
+                    cv2.circle(ring, c, int(rad), rcol, 1, cv2.LINE_AA)
+                    cv2.circle(ring, c, max(1, int(rad*0.5)), tuple(v*0.35 for v in rcol), -1, cv2.LINE_AA)
+                f += cv2.GaussianBlur(ring, (0, 0), 0.8)*(0.9*(1-q)**0.5)*1.0
+            sharp = np.clip((q-0.55)/0.45, 0, 1)
+            if sharp > 0: f = over(f, lay, sharp)
         dq = ease((t-1.4)/1.4)
         if dq > 0: f = over(f, divider(acc, div_y, dq), 1)
-        tq = ease((t-1.2)/2.0)
+        tq = ease((t-1.2)/2.2)
         if a.tag and tq > 0:
-            b = 12*(1-tq); L = cv2.GaussianBlur(tag, (0, 0), b) if b > 0.4 else tag
-            f = over(f, cv2.GaussianBlur(tag, (0, 0), 12), 0.7*tq)  # soft glow
-            f = over(f, L, tq)
+            if tq < 1:
+                ring = np.zeros((H, W, 3), np.float32); rad = 1 + 11*(1-tq)**1.4
+                for (px_, py_, jx, jy) in ptsg:
+                    c = (int(px_+jx*(1-tq)*16), int(py_+jy*(1-tq)*16))
+                    cv2.circle(ring, c, int(rad), (255, 150, 30), 1, cv2.LINE_AA)
+                f += cv2.GaussianBlur(ring, (0, 0), 1.2)*(1.3*(1-tq)**0.5)
+            sh = np.clip((tq-0.5)/0.5, 0, 1)
+            if sh > 0:
+                f = over(f, glowT, 0.55*sh*(0.7+0.3*np.sin(t*2.5)))
+                f = over(f, tag, sh)
+        # shine sweep across all text every ~4 s after reveal
+        if t > 3.0:
+            ph = ((t-3.0) % 4.0)/1.3
+            if ph < 1:
+                pos = -200 + ph*(W+400)
+                band = np.exp(-(((XX + YY*0.35) - pos)/38.0)**2)
+                f += (band*A_all)[..., None]*np.array([255, 245, 210], np.float32)*0.75
+        # reveal flash + soft film grain
+        fl = np.exp(-((t-2.4)/0.12)**2)*28
+        if fl > 0.5: f += fl
+        f += rng_g.normal(0, 1.6, (H, W, 1)).astype(np.float32)
         if mtn:
             rot = cv2.getRotationMatrix2D((rays.shape[1]/2, rays.shape[0]/2), 4*t, 1)
             rr = cv2.warpAffine(rays, rot, (rays.shape[1], rays.shape[0]))
@@ -202,6 +240,10 @@ def main():
             xs0, ys0 = max(ox, 0), max(oy, 0); xe, ye = min(ox+rr.shape[1], W), min(oy+rr.shape[0], H)
             crop[ys0:ye, xs0:xe] = rr[ys0-oy:ye-oy, xs0-ox:xe-ox]
             f += crop[..., None]*np.array([255, 190, 110], np.float32)*0.28*ease(t/2)
+        if True:
+            lk = 0.5+0.5*np.sin(t*0.9)
+            gx = np.linspace(0, 1, W, dtype=np.float32)[None, :, None]; gy = np.linspace(1, 0, H, dtype=np.float32)[:, None, None]
+            f += (gx*gy)**1.5*np.array([255, 170, 90], np.float32)*(0.10+0.12*lk)*ease(t/2)   # warm light leak
             em = np.zeros((H, W, 3), np.float32)
             for (ex, ey, sp, sz, ph) in embers:
                 yv = (ey - sp*t) % (H+40) - 20; xv = ex + 14*np.sin(t*1.3+ph)
@@ -216,7 +258,7 @@ def main():
     tmp = a.out + ".tmp.mp4"
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
     if a.music: cmd += ["-i", a.music, "-af", f"afade=t=in:d=1,afade=t=out:st={T-1.5}:d=1.5", "-c:a", "aac", "-b:a", "160k", "-shortest"]
-    cmd += ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-t", str(T), "-movflags", "+faststart", tmp]
+    cmd += ["-c:v", "libx264", "-crf", "24", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-t", str(T), "-movflags", "+faststart", tmp]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for i in range(N): pr.stdin.write(frame(i/FPS).tobytes())
     pr.stdin.close()
