@@ -1,0 +1,458 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Aujaar Toolbox</title>
+<meta name="claude:search" content="A bilingual Hindi and English toolbox of small web tools: text to speech, image background remover, word counter, password generator, text case converter and age calculator. Works in the browser with a tool switcher and a language toggle. Similar to an all-in-one online utilities site.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Hind:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column app. Brand + language toggle on top, scrolling tool tabs, one tool panel at a time. */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --fg:#13222B; --muted:#5A6B75; --line:#D6DFE5;
+  --accent:#0B7A86; --accent-fg:#FFFFFF; --soft:#DDF0F2; --warn:#B4531A;
+  --display:"Baloo 2","Hind",system-ui,sans-serif; --body:"Hind",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#0D1418;--surface:#151F25;--fg:#E6EEF2;--muted:#93A5AF;--line:#26343C;--accent:#3CC2CF;--accent-fg:#06262A;--soft:#12333A;--warn:#F0A06B;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0D1418;--surface:#151F25;--fg:#E6EEF2;--muted:#93A5AF;--line:#26343C;--accent:#3CC2CF;--accent-fg:#06262A;--soft:#12333A;--warn:#F0A06B;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand h1{font-family:var(--display);font-weight:800;font-size:1.9rem;line-height:1.1;margin:0;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);flex:none}
+.lang button{border:0;background:transparent;color:var(--muted);padding:6px 14px;font:600 .9rem var(--body);cursor:pointer}
+.lang button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+nav button{flex:none;font:500 .95rem var(--body);cursor:pointer;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 16px}
+nav button[aria-current="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+nav button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel h2{font-family:var(--display);font-size:1.4rem;margin:0;line-height:1.2}
+.panel .sub{margin:-10px 0 0;color:var(--muted);font-size:.95rem}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.9rem;min-width:0}
+label small{font-weight:400;color:var(--muted)}
+textarea,select,input[type=text],input[type=date],input[type=number]{width:100%;font:inherit;font-weight:400;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:140px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button.b{font:600 .95rem var(--body);border-radius:10px;padding:10px 18px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);cursor:pointer}
+button.b.alt{background:transparent;color:var(--accent)}
+.check{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:10px;padding:10px 12px;min-width:0}
+.stat b{display:block;font:800 1.5rem var(--display);font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{color:var(--muted);font-size:.85rem}
+.note{color:var(--muted);font-size:.9rem;margin:0}
+.warn{color:var(--warn)}
+.out{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.05rem;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.imgs figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.imgs figcaption{font-weight:600;font-size:.85rem;color:var(--muted)}
+.imgs canvas,.imgs img{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block}
+.chk{background-color:#fff;background-image:linear-gradient(45deg,#d9d9d9 25%,transparent 25%,transparent 75%,#d9d9d9 75%),linear-gradient(45deg,#d9d9d9 25%,transparent 25%,transparent 75%,#d9d9d9 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+#bgOrig{cursor:crosshair}
+.sw{display:inline-block;width:18px;height:18px;border-radius:5px;border:1px solid var(--line);vertical-align:-4px;margin-inline-end:6px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.panel{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>औज़ार · Aujaar</h1>
+      <p data-i18n="tag"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="lhi" type="button" aria-pressed="true">हिं</button>
+      <button id="len" type="button" aria-pressed="false">EN</button>
+    </div>
+  </header>
+
+  <nav id="tabs" aria-label="Tools"></nav>
+
+  <!-- Text to speech -->
+  <section class="panel" id="p-tts" hidden>
+    <h2 data-i18n="tts_h"></h2>
+    <p class="sub" data-i18n="tts_s"></p>
+    <label for="ttsText"><span data-i18n="tts_text"></span>
+      <textarea id="ttsText"></textarea></label>
+    <div class="row">
+      <label for="ttsLang"><span data-i18n="tts_lang"></span>
+        <select id="ttsLang"><option value="hi">हिन्दी</option><option value="en">English</option></select></label>
+      <label for="ttsVoice"><span data-i18n="tts_voice"></span>
+        <select id="ttsVoice"></select></label>
+    </div>
+    <div class="row">
+      <label for="ttsRate"><span><span data-i18n="tts_rate"></span>: <span id="rateV">1.0</span>×</span>
+        <input id="ttsRate" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+      <label for="ttsPitch"><span><span data-i18n="tts_pitch"></span>: <span id="pitchV">1.0</span></span>
+        <input id="ttsPitch" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+    </div>
+    <div class="btns">
+      <button class="b" id="ttsPlay" type="button" data-i18n="tts_play"></button>
+      <button class="b alt" id="ttsPause" type="button" data-i18n="tts_pause"></button>
+      <button class="b alt" id="ttsStop" type="button" data-i18n="tts_stop"></button>
+    </div>
+    <p class="note" id="ttsNote"></p>
+  </section>
+
+  <!-- Background remover -->
+  <section class="panel" id="p-bg" hidden>
+    <h2 data-i18n="bg_h"></h2>
+    <p class="sub" data-i18n="bg_s"></p>
+    <label for="bgFile"><span data-i18n="bg_pick"></span>
+      <input id="bgFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div id="bgCtl" hidden style="display:flex;flex-direction:column;gap:16px">
+      <div class="row">
+        <label for="bgTol"><span><span data-i18n="bg_tol"></span>: <span id="tolV">40</span></span>
+          <input id="bgTol" type="range" min="1" max="200" value="40"></label>
+        <label for="bgFeather"><span><span data-i18n="bg_feather"></span>: <span id="featV">20</span></span>
+          <input id="bgFeather" type="range" min="0" max="80" value="20"></label>
+      </div>
+      <label class="check" for="bgConn"><input id="bgConn" type="checkbox" checked><span data-i18n="bg_conn"></span></label>
+      <p class="note"><span class="sw" id="bgSw"></span><span data-i18n="bg_hint"></span></p>
+      <div class="imgs">
+        <figure><figcaption data-i18n="bg_orig"></figcaption><canvas id="bgOrig"></canvas></figure>
+        <figure><figcaption data-i18n="bg_res"></figcaption><div class="chk" style="border-radius:10px"><img id="bgRes" alt=""></div></figure>
+      </div>
+      <div class="btns">
+        <button class="b" id="bgCopy" type="button" data-i18n="bg_copy"></button>
+      </div>
+      <p class="note" data-i18n="bg_save"></p>
+      <p class="note" id="bgMsg"></p>
+    </div>
+  </section>
+
+  <!-- Word counter -->
+  <section class="panel" id="p-count" hidden>
+    <h2 data-i18n="wc_h"></h2>
+    <label for="wcText"><span data-i18n="wc_text"></span><textarea id="wcText"></textarea></label>
+    <div class="stats">
+      <div class="stat"><b id="sW">0</b><span data-i18n="wc_w"></span></div>
+      <div class="stat"><b id="sC">0</b><span data-i18n="wc_c"></span></div>
+      <div class="stat"><b id="sCn">0</b><span data-i18n="wc_cn"></span></div>
+      <div class="stat"><b id="sS">0</b><span data-i18n="wc_s"></span></div>
+      <div class="stat"><b id="sP">0</b><span data-i18n="wc_p"></span></div>
+      <div class="stat"><b id="sR">0</b><span data-i18n="wc_r"></span></div>
+    </div>
+  </section>
+
+  <!-- Password -->
+  <section class="panel" id="p-pass" hidden>
+    <h2 data-i18n="pw_h"></h2>
+    <label for="pwLen"><span><span data-i18n="pw_len"></span>: <span id="pwLenV">16</span></span>
+      <input id="pwLen" type="range" min="6" max="48" value="16"></label>
+    <div class="row">
+      <label class="check" for="pwU"><input id="pwU" type="checkbox" checked><span data-i18n="pw_u"></span></label>
+      <label class="check" for="pwL"><input id="pwL" type="checkbox" checked><span data-i18n="pw_l"></span></label>
+      <label class="check" for="pwN"><input id="pwN" type="checkbox" checked><span data-i18n="pw_n"></span></label>
+      <label class="check" for="pwS"><input id="pwS" type="checkbox" checked><span data-i18n="pw_sym"></span></label>
+    </div>
+    <div class="out" id="pwOut" aria-live="polite"></div>
+    <div class="btns">
+      <button class="b" id="pwGen" type="button" data-i18n="pw_gen"></button>
+      <button class="b alt" id="pwCopy" type="button" data-i18n="copy"></button>
+    </div>
+    <p class="note" id="pwNote"></p>
+  </section>
+
+  <!-- Case converter -->
+  <section class="panel" id="p-case" hidden>
+    <h2 data-i18n="cc_h"></h2>
+    <p class="sub" data-i18n="cc_s"></p>
+    <label for="ccText"><span data-i18n="cc_text"></span><textarea id="ccText"></textarea></label>
+    <div class="btns">
+      <button class="b alt" data-case="upper" type="button">UPPERCASE</button>
+      <button class="b alt" data-case="lower" type="button">lowercase</button>
+      <button class="b alt" data-case="title" type="button">Title Case</button>
+      <button class="b alt" data-case="sentence" type="button">Sentence case</button>
+      <button class="b alt" data-case="spaces" type="button" data-i18n="cc_spaces"></button>
+    </div>
+    <div class="btns"><button class="b" id="ccCopy" type="button" data-i18n="copy"></button></div>
+    <p class="note" id="ccNote"></p>
+  </section>
+
+  <!-- Age -->
+  <section class="panel" id="p-age" hidden>
+    <h2 data-i18n="ag_h"></h2>
+    <div class="row">
+      <label for="agDob"><span data-i18n="ag_dob"></span><input id="agDob" type="date"></label>
+      <label for="agOn"><span data-i18n="ag_on"></span><input id="agOn" type="date"></label>
+    </div>
+    <div class="stats" id="agOut"></div>
+    <p class="note" id="agNote"></p>
+  </section>
+</div>
+
+<script>
+(function(){
+var T={
+ hi:{tag:"रोज़ के काम के छोटे औज़ार, एक ही जगह",
+  tts_h:"टेक्स्ट से आवाज़",tts_s:"लिखा हुआ पाठ बोलकर सुनें। आवाज़ें आपके फ़ोन या ब्राउज़र पर निर्भर करती हैं।",
+  tts_text:"पाठ",tts_lang:"भाषा",tts_voice:"आवाज़",tts_rate:"गति",tts_pitch:"पिच",tts_play:"बोलें",tts_pause:"रोकें/जारी रखें",tts_stop:"बंद करें",
+  tts_def:"नमस्ते! यह औज़ार आपके लिखे हुए पाठ को बोलकर सुनाता है।",
+  tts_novoice:"इस भाषा की आवाज़ इस डिवाइस पर नहीं मिली। डिवाइस की सेटिंग में वह भाषा जोड़ें, या दूसरी आवाज़ चुनें।",
+  tts_unsup:"यह ब्राउज़र टेक्स्ट-टू-स्पीच को सपोर्ट नहीं करता।",
+  bg_h:"बैकग्राउंड हटाएँ",bg_s:"तस्वीर आपके डिवाइस पर ही प्रोसेस होती है, कहीं अपलोड नहीं होती। सादे या एक रंग वाले बैकग्राउंड पर सबसे अच्छा चलता है।",
+  bg_pick:"तस्वीर चुनें (PNG, JPG, WebP)",bg_tol:"सहनशीलता",bg_feather:"किनारा नरम करें",bg_conn:"सिर्फ़ किनारों से जुड़ा बैकग्राउंड हटाएँ",
+  bg_hint:"हटाने का रंग बदलने के लिए बाईं तस्वीर पर बैकग्राउंड के हिस्से को छुएँ।",bg_orig:"मूल",bg_res:"नतीजा (पारदर्शी)",
+  bg_copy:"PNG कॉपी करें",bg_save:"सेव करने के लिए नतीजे वाली तस्वीर को देर तक दबाएँ (कंप्यूटर पर राइट-क्लिक)।",
+  bg_copied:"कॉपी हो गया।",bg_nocopy:"इस ब्राउज़र में कॉपी नहीं हो सका। तस्वीर को देर तक दबाकर सेव करें।",bg_err:"यह फ़ाइल खुल नहीं सकी।",
+  wc_h:"शब्द गिनें",wc_text:"यहाँ पाठ लिखें या चिपकाएँ",wc_w:"शब्द",wc_c:"अक्षर",wc_cn:"बिना स्पेस",wc_s:"वाक्य",wc_p:"अनुच्छेद",wc_r:"पढ़ने में (मिनट)",
+  pw_h:"पासवर्ड बनाएँ",pw_len:"लंबाई",pw_u:"बड़े अक्षर (A-Z)",pw_l:"छोटे अक्षर (a-z)",pw_n:"अंक (0-9)",pw_sym:"चिह्न (!@#)",pw_gen:"नया बनाएँ",
+  pw_none:"कम से कम एक विकल्प चुनें।",pw_ok:"यह पासवर्ड आपके डिवाइस पर बना है और कहीं भेजा नहीं गया।",
+  copy:"कॉपी करें",copied:"कॉपी हो गया।",copyfail:"कॉपी नहीं हो सका। पाठ चुनकर हाथ से कॉपी करें।",
+  cc_h:"केस बदलें",cc_s:"अंग्रेज़ी पाठ के लिए। हिन्दी में बड़े-छोटे अक्षर नहीं होते।",cc_text:"पाठ",cc_spaces:"फ़ालतू स्पेस हटाएँ",
+  ag_h:"उम्र निकालें",ag_dob:"जन्म तिथि",ag_on:"किस तारीख़ तक",ag_y:"वर्ष",ag_m:"महीने",ag_d:"दिन",ag_td:"कुल दिन",ag_next:"अगला जन्मदिन (दिन बाद)",
+  ag_bad:"जन्म तिथि चुनें। तारीख़ जन्म तिथि के बाद की होनी चाहिए।",
+  t_tts:"आवाज़",t_bg:"बैकग्राउंड हटाएँ",t_count:"शब्द गिनती",t_pass:"पासवर्ड",t_case:"केस",t_age:"उम्र"},
+ en:{tag:"Small everyday tools, in one place",
+  tts_h:"Text to speech",tts_s:"Listen to your text read aloud. Available voices depend on your phone or browser.",
+  tts_text:"Text",tts_lang:"Language",tts_voice:"Voice",tts_rate:"Speed",tts_pitch:"Pitch",tts_play:"Speak",tts_pause:"Pause/Resume",tts_stop:"Stop",
+  tts_def:"Hello! This tool reads your text out loud.",
+  tts_novoice:"No voice for this language was found on this device. Add the language in your device settings, or pick another voice.",
+  tts_unsup:"This browser does not support text to speech.",
+  bg_h:"Background remover",bg_s:"The image is processed on your device and never uploaded. Works best on plain or single-colour backgrounds.",
+  bg_pick:"Choose an image (PNG, JPG, WebP)",bg_tol:"Tolerance",bg_feather:"Edge softness",bg_conn:"Remove only background connected to the edges",
+  bg_hint:"Tap a background area on the left image to change the colour being removed.",bg_orig:"Original",bg_res:"Result (transparent)",
+  bg_copy:"Copy PNG",bg_save:"To save, long-press the result image (right-click on a computer).",
+  bg_copied:"Copied.",bg_nocopy:"Copy is not available in this browser. Long-press the image to save it.",bg_err:"This file could not be opened.",
+  wc_h:"Word counter",wc_text:"Type or paste text here",wc_w:"Words",wc_c:"Characters",wc_cn:"No spaces",wc_s:"Sentences",wc_p:"Paragraphs",wc_r:"Reading (min)",
+  pw_h:"Password generator",pw_len:"Length",pw_u:"Uppercase (A-Z)",pw_l:"Lowercase (a-z)",pw_n:"Numbers (0-9)",pw_sym:"Symbols (!@#)",pw_gen:"Generate new",
+  pw_none:"Choose at least one option.",pw_ok:"Generated on your device and never sent anywhere.",
+  copy:"Copy",copied:"Copied.",copyfail:"Could not copy. Select the text and copy it by hand.",
+  cc_h:"Case converter",cc_s:"For English text. Devanagari has no upper or lower case.",cc_text:"Text",cc_spaces:"Remove extra spaces",
+  ag_h:"Age calculator",ag_dob:"Date of birth",ag_on:"Age on date",ag_y:"Years",ag_m:"Months",ag_d:"Days",ag_td:"Total days",ag_next:"Next birthday (days away)",
+  ag_bad:"Pick a date of birth. The second date must be after it.",
+  t_tts:"Speech",t_bg:"Remove background",t_count:"Word count",t_pass:"Password",t_case:"Case",t_age:"Age"}
+};
+var lang="hi",tool="tts";
+var ids=["tts","bg","count","pass","case","age"];
+var $=function(i){return document.getElementById(i)};
+function tr(k){return T[lang][k]||k}
+
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i18n]").forEach(function(e){e.textContent=tr(e.getAttribute("data-i18n"))});
+  $("lhi").setAttribute("aria-pressed",lang==="hi");$("len").setAttribute("aria-pressed",lang==="en");
+  buildTabs();
+  if(!$("ttsText").dataset.touched){$("ttsText").value=tr("tts_def")}
+  var ttsl=$("ttsLang"); if(!ttsl.dataset.touched){ttsl.value=lang}
+  fillVoices(); renderPass(true); renderAge(); renderWC();
+  try{localStorage.setItem("aujaar-lang",lang)}catch(e){}
+}
+function buildTabs(){
+  var n=$("tabs");n.innerHTML="";
+  ids.forEach(function(id){
+    var a=document.createElement("button");a.type="button";a.textContent=tr("t_"+id);
+    if(id===tool)a.setAttribute("aria-current","true");
+    a.onclick=function(){show(id,true)};
+    n.appendChild(a);
+  });
+}
+function show(id,setHash){
+  tool=ids.indexOf(id)>=0?id:"tts";
+  ids.forEach(function(i){$("p-"+i).hidden=(i!==tool)});
+  buildTabs();
+  if(setHash){try{location.hash=tool}catch(e){}}
+}
+function route(){show((location.hash||"").slice(1),false)}
+window.addEventListener("hashchange",route);
+$("lhi").onclick=function(){lang="hi";applyLang()};
+$("len").onclick=function(){lang="en";applyLang()};
+
+function copyText(txt,noteEl){
+  var done=function(){noteEl.textContent=tr("copied")};
+  var fail=function(){noteEl.textContent=tr("copyfail")};
+  try{navigator.clipboard.writeText(txt).then(done,fail)}catch(e){fail()}
+}
+
+/* ---------- TTS ---------- */
+var voices=[];
+var synth=window.speechSynthesis;
+function fillVoices(){
+  var sel=$("ttsVoice"),note=$("ttsNote");
+  if(!synth){note.textContent=tr("tts_unsup");note.className="note warn";return}
+  voices=synth.getVoices();
+  var want=$("ttsLang").value;
+  var list=voices.filter(function(v){return v.lang.toLowerCase().indexOf(want)===0});
+  sel.innerHTML="";
+  (list.length?list:voices).forEach(function(v){
+    var o=document.createElement("option");o.value=voices.indexOf(v);o.textContent=v.name+" ("+v.lang+")";sel.appendChild(o);
+  });
+  note.textContent=list.length?"":tr("tts_novoice");
+  note.className=list.length?"note":"note warn";
+}
+if(synth){synth.onvoiceschanged=fillVoices}
+$("ttsLang").onchange=function(){this.dataset.touched=1;fillVoices()};
+$("ttsText").oninput=function(){this.dataset.touched=1};
+$("ttsRate").oninput=function(){$("rateV").textContent=(+this.value).toFixed(1)};
+$("ttsPitch").oninput=function(){$("pitchV").textContent=(+this.value).toFixed(1)};
+$("ttsPlay").onclick=function(){
+  if(!synth)return;
+  synth.cancel();
+  var u=new SpeechSynthesisUtterance($("ttsText").value);
+  var v=voices[+$("ttsVoice").value];
+  if(v){u.voice=v;u.lang=v.lang}else{u.lang=$("ttsLang").value==="hi"?"hi-IN":"en-IN"}
+  u.rate=+$("ttsRate").value;u.pitch=+$("ttsPitch").value;
+  synth.speak(u);
+};
+$("ttsPause").onclick=function(){if(!synth)return;if(synth.paused)synth.resume();else synth.pause()};
+$("ttsStop").onclick=function(){if(synth)synth.cancel()};
+
+/* ---------- Background remover ---------- */
+var src=null,key=[255,255,255],orig=$("bgOrig"),octx=orig.getContext("2d",{willReadFrequently:true});
+var work=document.createElement("canvas"),wctx=work.getContext("2d");
+function avgCorners(d,w,h){
+  var pts=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]],r=0,g=0,b=0;
+  pts.forEach(function(p){var i=(p[1]*w+p[0])*4;r+=d[i];g+=d[i+1];b+=d[i+2]});
+  return [r/4,g/4,b/4];
+}
+function setSw(){$("bgSw").style.background="rgb("+key.map(Math.round).join(",")+")"}
+$("bgFile").onchange=function(){
+  var f=this.files[0];if(!f)return;
+  var img=new Image(),url=URL.createObjectURL(f);
+  img.onload=function(){
+    var max=1200,s=Math.min(1,max/Math.max(img.width,img.height));
+    var w=Math.max(1,Math.round(img.width*s)),h=Math.max(1,Math.round(img.height*s));
+    orig.width=w;orig.height=h;octx.drawImage(img,0,0,w,h);
+    src=octx.getImageData(0,0,w,h);key=avgCorners(src.data,w,h);setSw();
+    $("bgCtl").hidden=false;$("bgMsg").textContent="";runBG();URL.revokeObjectURL(url);
+  };
+  img.onerror=function(){$("bgMsg").textContent=tr("bg_err");$("bgMsg").className="note warn"};
+  img.src=url;
+};
+orig.onclick=function(e){
+  if(!src)return;
+  var r=orig.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*orig.width/r.width),y=Math.floor((e.clientY-r.top)*orig.height/r.height);
+  x=Math.min(orig.width-1,Math.max(0,x));y=Math.min(orig.height-1,Math.max(0,y));
+  var i=(y*orig.width+x)*4;key=[src.data[i],src.data[i+1],src.data[i+2]];setSw();runBG();
+};
+["bgTol","bgFeather"].forEach(function(id){$(id).oninput=function(){$(id==="bgTol"?"tolV":"featV").textContent=this.value;runBG()}});
+$("bgConn").onchange=runBG;
+var pend=0;
+function runBG(){cancelAnimationFrame(pend);pend=requestAnimationFrame(doBG)}
+function doBG(){
+  if(!src)return;
+  var w=src.width,h=src.height,s=src.data,n=w*h;
+  var tol=+$("bgTol").value,fe=+$("bgFeather").value,conn=$("bgConn").checked;
+  var dist=new Float32Array(n),i,k;
+  for(i=0;i<n;i++){k=i*4;var dr=s[k]-key[0],dg=s[k+1]-key[1],db=s[k+2]-key[2];dist[i]=Math.sqrt(dr*dr+dg*dg+db*db)}
+  var lim=tol+fe,region=new Uint8Array(n);
+  if(conn){
+    var st=new Int32Array(n),sp=0;
+    var push=function(p){if(!region[p]&&dist[p]<=lim){region[p]=1;st[sp++]=p}};
+    for(var x=0;x<w;x++){push(x);push((h-1)*w+x)}
+    for(var y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+    while(sp>0){
+      var p=st[--sp],px=p%w;
+      if(px>0)push(p-1);if(px<w-1)push(p+1);if(p>=w)push(p-w);if(p<n-w)push(p+w);
+    }
+  }else{for(i=0;i<n;i++)if(dist[i]<=lim)region[i]=1}
+  var out=wctx.createImageData(w,h),o=out.data;
+  for(i=0;i<n;i++){
+    k=i*4;o[k]=s[k];o[k+1]=s[k+1];o[k+2]=s[k+2];o[k+3]=s[k+3];
+    if(region[i]){
+      var a=dist[i]<=tol?0:(fe>0?(dist[i]-tol)/fe:1);
+      o[k+3]=Math.round(Math.min(1,a)*s[k+3]);
+    }
+  }
+  work.width=w;work.height=h;wctx.putImageData(out,0,0);
+  $("bgRes").src=work.toDataURL("image/png");
+}
+$("bgCopy").onclick=function(){
+  var m=$("bgMsg");m.className="note";
+  try{
+    work.toBlob(function(b){
+      try{navigator.clipboard.write([new ClipboardItem({"image/png":b})]).then(function(){m.textContent=tr("bg_copied")},function(){m.textContent=tr("bg_nocopy")})}
+      catch(e){m.textContent=tr("bg_nocopy")}
+    },"image/png");
+  }catch(e){m.textContent=tr("bg_nocopy")}
+};
+
+/* ---------- Word counter ---------- */
+function renderWC(){
+  var t=$("wcText").value,tt=t.trim();
+  var words=tt?tt.split(/\s+/).length:0;
+  $("sW").textContent=words;
+  $("sC").textContent=Array.from(t).length;
+  $("sCn").textContent=Array.from(t.replace(/\s/g,"")).length;
+  $("sS").textContent=tt?(tt.match(/[^.!?।]+[.!?।]*/g)||[]).filter(function(x){return x.trim()}).length:0;
+  $("sP").textContent=tt?tt.split(/\n\s*\n/).filter(function(x){return x.trim()}).length:0;
+  $("sR").textContent=words?Math.max(1,Math.ceil(words/200)):0;
+}
+$("wcText").oninput=renderWC;
+
+/* ---------- Password ---------- */
+function renderPass(keep){
+  var L=+$("pwLen").value;$("pwLenV").textContent=L;
+  var sets=[];
+  if($("pwU").checked)sets.push("ABCDEFGHJKLMNPQRSTUVWXYZ");
+  if($("pwL").checked)sets.push("abcdefghijkmnopqrstuvwxyz");
+  if($("pwN").checked)sets.push("23456789");
+  if($("pwS").checked)sets.push("!@#$%^&*()-_=+?");
+  var note=$("pwNote");
+  if(!sets.length){$("pwOut").textContent="";note.textContent=tr("pw_none");note.className="note warn";return}
+  note.textContent=tr("pw_ok");note.className="note";
+  if(keep&&$("pwOut").textContent&&$("pwOut").textContent.length===L)return;
+  var all=sets.join(""),res=[],buf=new Uint32Array(L+sets.length);
+  crypto.getRandomValues(buf);
+  sets.forEach(function(s,j){res.push(s[buf[j]%s.length])});
+  for(var i=res.length;i<L;i++)res.push(all[buf[i]%all.length]);
+  var sh=new Uint32Array(res.length);crypto.getRandomValues(sh);
+  for(var a=res.length-1;a>0;a--){var b=sh[a]%(a+1),t=res[a];res[a]=res[b];res[b]=t}
+  $("pwOut").textContent=res.slice(0,L).join("");
+}
+["pwLen","pwU","pwL","pwN","pwS"].forEach(function(id){$(id).oninput=function(){renderPass(false)};$(id).onchange=function(){renderPass(false)}});
+$("pwGen").onclick=function(){renderPass(false)};
+$("pwCopy").onclick=function(){copyText($("pwOut").textContent,$("pwNote"))};
+
+/* ---------- Case converter ---------- */
+document.querySelectorAll("[data-case]").forEach(function(b){
+  b.onclick=function(){
+    var el=$("ccText"),v=el.value,m=b.getAttribute("data-case");
+    if(m==="upper")v=v.toUpperCase();
+    else if(m==="lower")v=v.toLowerCase();
+    else if(m==="title")v=v.toLowerCase().replace(/(^|[\s\-(])([a-z])/g,function(_,a,c){return a+c.toUpperCase()});
+    else if(m==="sentence")v=v.toLowerCase().replace(/(^\s*|[.!?]\s+)([a-z])/g,function(_,a,c){return a+c.toUpperCase()});
+    else if(m==="spaces")v=v.replace(/[ \t]+/g," ").replace(/ *\n */g,"\n").trim();
+    el.value=v;
+  };
+});
+$("ccCopy").onclick=function(){copyText($("ccText").value,$("ccNote"))};
+
+/* ---------- Age ---------- */
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function renderAge(){
+  var out=$("agOut"),note=$("agNote");
+  var dv=$("agDob").value,ov=$("agOn").value;
+  out.innerHTML="";note.textContent="";note.className="note";
+  if(!dv||!ov)return;
+  var d=new Date(dv+"T00:00:00"),o=new Date(ov+"T00:00:00");
+  if(o<d){note.textContent=tr("ag_bad");note.className="note warn";return}
+  var y=o.getFullYear()-d.getFullYear(),m=o.getMonth()-d.getMonth(),dd=o.getDate()-d.getDate();
+  if(dd<0){m--;dd+=new Date(o.getFullYear(),o.getMonth(),0).getDate()}
+  if(m<0){y--;m+=12}
+  var total=Math.round((o-d)/864e5);
+  var nb=new Date(o.getFullYear(),d.getMonth(),d.getDate());
+  if(nb<o)nb=new Date(o.getFullYear()+1,d.getMonth(),d.getDate());
+  var nx=Math.round((nb-o)/864e5);
+  [[y,"ag_y"],[m,"ag_m"],[dd,"ag_d"],[total.toLocaleString(lang==="hi"?"hi-IN":"en-IN"),"ag_td"],[nx,"ag_next"]].forEach(function(p){
+    var e=document.createElement("div");e.className="stat";e.innerHTML="<b></b><span></span>";
+    e.firstChild.textContent=p[0];e.lastChild.textContent=tr(p[1]);out.appendChild(e);
+  });
+}
+$("agDob").onchange=renderAge;$("agOn").onchange=renderAge;
+$("agOn").value=iso(new Date());
+
+/* ---------- init ---------- */
+try{var sv=localStorage.getItem("aujaar-lang");if(sv==="hi"||sv==="en")lang=sv}catch(e){}
+route();applyLang();
+})();
+</script>
+
+</body></html>
